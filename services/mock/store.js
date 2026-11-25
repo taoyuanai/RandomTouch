@@ -6,10 +6,19 @@ const STORE_KEY = 'dsm_mock_v1';
 const SEED_VERSION = '2026-11-20-id19';
 const ME = '打工人小王';
 
+/* D087：卡池是唯一权威，count 一律归一为实际卡池行数（含旧 storage 的历史数据） */
+function normalizeCounts(sets) {
+  (sets || []).forEach(s => {
+    if (s && Array.isArray(s.pool)) s.count = s.pool.length;
+  });
+}
+
 function freshState() {
+  const sets = JSON.parse(JSON.stringify(seed.DEMO.sets));
+  normalizeCounts(sets);
   return {
     seedVersion: SEED_VERSION,
-    sets: JSON.parse(JSON.stringify(seed.DEMO.sets)),
+    sets,
     reviewing: JSON.parse(JSON.stringify((seed.CRAFT && seed.CRAFT.reviewing) || [])),
     draftsLocal: JSON.parse(JSON.stringify((seed.CRAFT && seed.CRAFT.drafts) || [])),
     follow: {},
@@ -33,7 +42,10 @@ function load() {
     const raw = wx.getStorageSync(STORE_KEY);
     if (raw) {
       const saved = JSON.parse(raw);
-      if (saved && saved.seedVersion === SEED_VERSION) return { state: saved, fresh: false };
+      if (saved && saved.seedVersion === SEED_VERSION) {
+        normalizeCounts(saved.sets);
+        return { state: saved, fresh: false };
+      }
       // 内容种子升级：旧 store 不再兼容，自动重建（C1/id18）
     }
   } catch (e) { /* 预览环境无 storage：走内存 */ }

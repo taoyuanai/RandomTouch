@@ -30,6 +30,11 @@ function getRec(u, idx) {
   return Array.isArray(r) ? r[r.length - 1] : r;
 }
 function cardDone(c) { return !!(c && (c.w || '').trim() && (c.b || '').trim()); }
+function poolOf(s) { return Array.isArray(s.pool) ? s.pool : []; }
+/* 卡池是唯一权威（D087）：过滤历史坏数据（undefined/null/越界），完成判定只看实际卡池 */
+function cleanGot(list, size) {
+  return (list || []).filter(i => Number.isInteger(i) && i >= 0 && i < size);
+}
 
 function progressOf(s) {
   const u = s.user;
@@ -38,10 +43,13 @@ function progressOf(s) {
     unlocked: s.price === 0 || s.creator === store.ME, trialUsed: 0,
     drawnLog: [], recs: {},
   };
+  const size = poolOf(s).length;
+  const todayIdx = u.todayIdx != null && Number.isInteger(u.todayIdx) && u.todayIdx >= 0 && u.todayIdx < size
+    ? u.todayIdx : null;
   return {
-    drawn: u.drawn || 0, got: u.got || [],
+    drawn: u.drawn || 0, got: cleanGot(u.got, size),
     todayDrawn: !!u.todayDrawn, trialToday: !!u.trialToday,
-    todayIdx: u.todayIdx != null ? u.todayIdx : null,
+    todayIdx,
     unlocked: !!u.unlocked, trialUsed: u.trialUsed || 0,
     drawnLog: u.drawnLog || [], recs: u.recs || {},
   };
@@ -52,7 +60,7 @@ function setPayload(s) {
     id: s.id, title: s.title, covT: s.covT, covS: s.covS,
     cover: s.cover, coverImage: s.coverImage || '',
     cat: s.cat, type: s.type, price: s.price, trial: s.trial,
-    count: s.count, pool: s.pool, intro: s.intro,
+    count: poolOf(s).length, pool: poolOf(s), intro: s.intro,
     creator: s.creator, heat: s.heat, date: s.date,
     signatureIdx: s.signatureIdx, signatureNote: s.signatureNote,
     disclaimer: s.disclaimer || '',
@@ -104,20 +112,24 @@ async function draw({ setId, requestId } = {}) {
   }
   const s = findSet(setId);
   const isResident = s.type === 'resident';
-  const count = s.count || s.pool.length;
+  const pool = poolOf(s);
+  const count = pool.length;
   const isMine = s.creator === store.ME;
-
-  if (!isResident && s.user && (s.user.got || []).length >= count) {
-    return { result: 'completed', set: setPayload(s) };
-  }
 
   const u = s.user || (s.user = {
     drawn: 0, trialUsed: 0, unlocked: s.price === 0 || isMine,
     todayDrawn: false, got: [], recs: {},
   });
+  u.got = cleanGot(u.got, count); // 修复历史坏数据（含 null / 越界）
+  if (u.todayIdx != null && !u.got.includes(u.todayIdx)) u.todayIdx = null;
+
+  /* 完成判定只基于实际卡池（D087）：历史 count>pool 的种子不会再抽到空卡 */
+  if (!isResident && count > 0 && u.got.length >= count) {
+    return { result: 'completed', set: setPayload(s) };
+  }
 
   if (u.todayDrawn || u.trialToday) {
-    return { result: 'already', idx: u.todayIdx, card: s.pool[u.todayIdx], set: setPayload(s) };
+    return { result: 'already', idx: u.todayIdx, card: u.todayIdx != null ? pool[u.todayIdx] : undefined, set: setPayload(s) };
   }
 
   const paid = s.price > 0 && !isMine;
@@ -131,19 +143,18 @@ async function draw({ setId, requestId } = {}) {
     idx = _debug._rig.idx;          // 调试后门：指定下一张
     _debug._rig = null;
   } else if (isResident) {
-    idx = Math.floor(Math.random() * s.pool.length);
+    idx = Math.floor(Math.random() * count);
   } else {
-    const got = u.got || [];
-    const left = s.pool.map((_, i) => i).filter(i => !got.includes(i));
+    const left = pool.map((_, i) => i).filter(i => !u.got.includes(i));
+    if (!left.length) return { result: 'completed', set: setPayload(s) }; // 双保险
     idx = left[Math.floor(Math.random() * left.length)];
   }
 
-  const sigFirst = idx === s.signatureIdx && !(u.got || []).includes(idx);
+  const sigFirst = idx === s.signatureIdx && !u.got.includes(idx);
   if (trial) { u.trialUsed = (u.trialUsed || 0) + 1; u.trialToday = true; }
   else { u.todayDrawn = true; }
   u.todayIdx = idx;
   u.lastDrawDate = todayKey();
-  if (!u.got) u.got = [];
   if (!u.got.includes(idx)) u.got.push(idx);
   u.drawn = (u.drawn || 0) + 1;
   if (!isResident) {
@@ -296,9 +307,11 @@ async function toggleFollow({ name } = {}) {
 /* getFeed — 订阅页聚合（生产为服务端逻辑） */
 function ensureDrawnLog(s) {
   const u = s && s.user;
-  if (!u || s.type !== 'collect' || !u.got || !u.got.length || u.drawnLog) return;
+  if (!u || s.type !== 'collect' || u.drawnLog) return;
+  const got = cleanGot(u.got, poolOf(s).length);
+  if (!got.length) return;
   const now = Date.now();
-  u.drawnLog = u.got.map((idx, i) => ({ idx, ts: now - (u.got.length - 1 - i) * 86400000 }));
+  u.drawnLog = got.map((idx, i) => ({ idx, ts: now - (got.length - 1 - i) * 86400000 }));
 }
 function weekProgressLocal() {
   const tk = todayKey(), mk = weekMondayKey();
@@ -340,13 +353,15 @@ async function getFeed() {
   subs.forEach(s => {
     const u = s.user;
     const res = s.type === 'resident';
-    const count = s.count || s.pool.length;
-    const got = (u.got || []).length;
+    const count = poolOf(s).length;
+    const gotList = cleanGot(u.got, count);
+    const got = gotList.length;
     cardsN += u.drawn || 0;
     const doneSet = !res && count > 0 && got >= count;
     if (doneSet) emptied++;
-    const todayIdx = u.todayIdx != null ? u.todayIdx
-      : (u.todayDrawn && (u.got || []).length ? u.got[u.got.length - 1] : null);
+    const todayIdx = u.todayIdx != null && Number.isInteger(u.todayIdx) && u.todayIdx >= 0 && u.todayIdx < count
+      ? u.todayIdx
+      : (u.todayDrawn && gotList.length ? gotList[gotList.length - 1] : null);
     const stamped = !!(todayIdx != null && getRec(u, todayIdx));
     const row = { setId: s.id, title: s.title, covT: s.covT, todayIdx, got, count, drawn: u.drawn || 0, resident: res, price: s.price };
     if (doneSet) doneRows.push(Object.assign(row, { status: 'done' }));
