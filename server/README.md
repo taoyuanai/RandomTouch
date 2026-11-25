@@ -29,6 +29,7 @@ db/
   seed.js               从 services/mock/seed.js 导入内容
 scripts/
   run-schema.js  attach-demo.js  mint-token.js  smoke.js
+  send-reminders.js  review.js  import-content.js
 ```
 
 ## 系统兼容
@@ -62,6 +63,8 @@ npm start
 | `REDIS_URL/REDIS_DB/REDIS_PREFIX` | Redis（测试 db 1 + `rt:test:` 前缀） |
 | `JWT_SECRET` | 必填，登录态签名 |
 | `WX_APPID/WX_SECRET` | 微信登录；Secret 只放服务器 |
+| `WX_CALLBACK_TOKEN/WX_CALLBACK_AES_KEY` | 消息推送验签/解密（内容安全异步回调） |
+| `WX_TMPL_REMIND/WX_TMPL_REMIND_DATA` | 每日提醒订阅消息模板与字段 JSON |
 | `COS_*` | 图片存储；`COS_PUBLIC_BASE` 需加入小程序 downloadFile 合法域名 |
 | `SEC_MODE` | `mock`（测试放行）/ `real`（调微信内容安全） |
 
@@ -84,22 +87,42 @@ node scripts/attach-demo.js --openid=<openid>
 ```
 把账号绑定到种子创作者「打工人小王」并回填种子卡集进度（订阅页/周记/收益可跑）。
 
-## 已知缺口（v1，测试环境可接受）
+## 内容安全 / 提醒 / 审核 / 内容导入
 
-1. **图片异步审核回调**：`mediaCheckAsync` 的结果需要公网 HTTPS 回调或轮询；v1 只落 `pending`，
-   不会自动转 `pass/risky`。正式环境上线前需补回调端点（可参考 `cloudfunctions/sec-callback`）。
-2. **解锁 / 提现**：v1 按契约模拟成功；正式收款/打款必须接支付回调。
-3. **投稿审核后台**：`set_reviews` 只有入库，没有运营审核通过后转 `sets` 的流程。
-4. **内容安全**：测试环境 `SEC_MODE=mock` 直接放行；正式环境切 `real` 并验证模板。
-5. **图片上传**：v1 经服务端中转写 COS；如需彻底剥离服务器带宽，可换 STS 直传。
+```bash
+# 内容安全异步回调：微信消息推送 URL = https://<域名>/api/v1/sec/callback（JSON）
+# 需要 WX_CALLBACK_TOKEN；安全模式另需 WX_CALLBACK_AES_KEY
+node scripts/review.js list [reviewing|approved|rejected]
+node scripts/review.js approve <reviewId>
+node scripts/review.js reject <reviewId> --reason="文案"
+
+# 每日提醒（bootstrap 会安装 systemd timer，每 10 分钟跑一次）
+node scripts/send-reminders.js
+
+# 运营内容导入（validate-content 同规则；--dry-run 只校验）
+node scripts/import-content.js /data/content --dry-run
+node scripts/import-content.js /data/content
+```
+
+## 已知缺口
+
+1. **解锁 / 提现**：v1 按契约模拟成功；正式收款/打款必须接支付回调（微信支付 + 回调验签）。
+2. **审核后台**：目前是服务器 CLI（`scripts/review.js`），没有运营 Web 后台。
+3. **图片上传**：v1 经服务端中转写 COS；如需彻底剥离服务器带宽，可换 STS 直传。
+4. **限流**：目前只在 Nginx 做 IP 级限流，没有按用户/接口维度的应用层限流。
+5. **提醒模板**：`WX_TMPL_REMIND_DATA` 必须与微信后台模板字段一致，否则发送报错（会记录在 `remind_logs`）。
 
 ## 运维
 
 ```bash
 systemctl status randomtouch-test-api
+systemctl list-timers 'randomtouch-test-remind.timer'
 journalctl -u randomtouch-test-api -n 100 --no-pager
+journalctl -u randomtouch-test-remind -n 50 --no-pager
 tail -f /data/project/RandomTouch/test/logs/api.log
+tail -f /data/project/RandomTouch/test/logs/remind.log
 curl http://127.0.0.1:3000/healthz
 ```
 
-回滚前端：`services/config.js` 里 `USE_MOCK = true`。
+回滚前端：`services/config.js` 把 `ENV` 改回 `'dev'`（走 mock）。
+生产部署见 [deploy/prod/README.md](../deploy/prod/README.md)。

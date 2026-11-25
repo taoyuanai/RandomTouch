@@ -49,11 +49,12 @@
 - 私有邮戳 fail-open、留言 fail-closed、卡集机审/人工队列规则保持不变，由服务端返回状态。
 
 上线前需要：
-1. 完成 `services/real/index.js`（已提供），在 `services/config.js` 设 `USE_MOCK=false` 并填 `API_BASE`
-2. 在服务器 `.env` 填 `WX_SECRET` / `COS_*`，`SEC_MODE=real`
+1. `services/config.js` 改 `ENV='prod'` 并填 `PROD_API_BASE`（自动关闭 mock/DEBUG）
+2. 服务器 `.env` 填 `WX_SECRET` / `COS_*` / `WX_CALLBACK_*`，`SEC_MODE=real`
 3. 在小程序后台配置 request / uploadFile / downloadFile 合法域名（含 COS 域名）
 4. 在公众平台完成用户隐私保护指引声明（相册/摄像头/保存相册/裁剪）
-5. 用真实模板联调文本与图片样本；`DEBUG=false` 后方可提审
+5. 配置消息推送回调、订阅消息模板，用真实样本联调内容安全
+6. 按 [deploy/prod/README.md](deploy/prod/README.md) 完成生产部署、内容导入与真机验收
 
 ## 文件结构
 
