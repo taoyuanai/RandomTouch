@@ -41,7 +41,8 @@ async function saveStamp(user, setIdInput, { idx: idxInput, note: noteInput, img
   /* 内容安全（SEC_MODE=mock 时直接 pass） */
   const textStatus = await checkText({ content: note, openid: user.openid });
   if (textStatus === 'risky') throw secRejected();
-  const mediaStatus = await checkMedia({ mediaUrl: imgUrl, openid: user.openid });
+  const media = await checkMedia({ mediaUrl: imgUrl, openid: user.openid });
+  const mediaStatus = media.status;
 
   const now = Date.now();
   const out = await withTx(async (conn) => {
@@ -76,6 +77,14 @@ async function saveStamp(user, setIdInput, { idx: idxInput, note: noteInput, img
       [userId, setId, idx, imgUrl, key, note, time.todayKey(now), dateText, dayText, stampDate,
         textStatus, mediaStatus, now]
     );
+    if (media.traceId) {
+      await conn.query(
+        `INSERT IGNORE INTO sec_media_tasks
+          (trace_id, kind, ref_id, user_id, status, created_ts, updated_ts)
+         VALUES (?, 'stamp', ?, ?, 'pending', ?, ?)`,
+        [media.traceId, ins.insertId, userId, now, now]
+      );
+    }
     return {
       rec: recOfRow({
         img_url: imgUrl, img_file_id: key, note,

@@ -186,6 +186,30 @@ CREATE TABLE IF NOT EXISTS remind_auth (
   PRIMARY KEY (user_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
+-- 每日提醒发送记录：同一天同一用户最多一条，避免定时任务重试造成重复推送
+CREATE TABLE IF NOT EXISTS remind_logs (
+  user_id    BIGINT UNSIGNED NOT NULL,
+  day_key    DATE NOT NULL,
+  sent_ts    BIGINT NOT NULL,
+  errcode    INT NOT NULL DEFAULT 0,
+  errmsg     VARCHAR(255) NOT NULL DEFAULT '',
+  PRIMARY KEY (user_id, day_key),
+  KEY idx_day (day_key)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- 内容安全异步图片检测任务：trace_id → 业务对象（stamp/cover）
+CREATE TABLE IF NOT EXISTS sec_media_tasks (
+  trace_id   VARCHAR(64) NOT NULL,
+  kind       ENUM('stamp','cover') NOT NULL,
+  ref_id     BIGINT UNSIGNED NOT NULL,
+  user_id    BIGINT UNSIGNED NOT NULL,
+  status     ENUM('pending','pass','risky') NOT NULL DEFAULT 'pending',
+  created_ts BIGINT NOT NULL,
+  updated_ts BIGINT NOT NULL,
+  PRIMARY KEY (trace_id),
+  KEY idx_ref (kind, ref_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
 CREATE TABLE IF NOT EXISTS events (
   id      BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   user_id BIGINT UNSIGNED NULL,

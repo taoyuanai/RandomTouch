@@ -15,6 +15,7 @@ const craftRouter = require('./routes/craft');
 const incomeRouter = require('./routes/income');
 const mediaRouter = require('./routes/media');
 const miscRouter = require('./routes/misc');
+const secRouter = require('./routes/sec');
 const { setRouter: socialSetRouter, authorRouter } = require('./routes/social');
 
 const logger = pino({ level: config.logLevel });
@@ -42,6 +43,9 @@ app.get('/healthz', async (req, res) => {
   }
   res.status(out.ok ? 200 : 503).json(out);
 });
+
+/* 微信消息推送回调：不走小程序登录态，使用微信签名校验 */
+app.use('/api/v1/sec', secRouter);
 
 const api = express.Router();
 api.use('/auth', authRouter);

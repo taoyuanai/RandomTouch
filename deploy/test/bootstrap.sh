@@ -15,6 +15,13 @@ set -euo pipefail
 export PATH="/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:${PATH:-}"
 
 ENV="${ENV:-test}"
+if [ "$ENV" = "prod" ]; then
+  DEFAULT_SEC_MODE=real
+  DEFAULT_COS_PREFIX=prod
+else
+  DEFAULT_SEC_MODE=mock
+  DEFAULT_COS_PREFIX=test
+fi
 SVC_USER="${SVC_USER:-rt-test}"
 ROOT="${ROOT:-/data/project/RandomTouch}"
 APP_DIR="$ROOT/$ENV"
@@ -215,15 +222,19 @@ JWT_EXPIRE=30d
 
 WX_APPID=wx9ad4f56f0b9d1dbc
 WX_SECRET=CHANGE_ME
+WX_CALLBACK_TOKEN=CHANGE_ME
+WX_CALLBACK_AES_KEY=
+WX_TMPL_REMIND=
+WX_TMPL_REMIND_DATA={"thing1":{"value":"今天还没抽卡，来抽一张吧"}}
 
 COS_SECRET_ID=CHANGE_ME
 COS_SECRET_KEY=CHANGE_ME
 COS_BUCKET=CHANGE_ME
 COS_REGION=ap-shanghai
 COS_PUBLIC_BASE=
-COS_PREFIX=test
+COS_PREFIX=$DEFAULT_COS_PREFIX
 
-SEC_MODE=mock
+SEC_MODE=$DEFAULT_SEC_MODE
 WITHDRAW_THRESHOLD=100
 EOF
   chown "$SVC_USER:$SVC_USER" "$ENV_FILE"
@@ -275,8 +286,12 @@ set +a
 log "执行 schema（Node mysql2，避免 CentOS 7 旧客户端的认证插件问题）"
 node "$CURRENT/server/scripts/run-schema.js"
 
-log "导入种子数据"
-node "$CURRENT/server/db/seed.js"
+if [ "$ENV" = "prod" ]; then
+  log "生产环境跳过演示种子；请用 server/scripts/import-content.js 导入正式内容"
+else
+  log "导入种子数据"
+  node "$CURRENT/server/db/seed.js"
+fi
 
 # ── 10. systemd ───────────────────────────────────────────────────
 NODE_BIN="$(command -v node)"
@@ -310,6 +325,44 @@ chown "$SVC_USER:$SVC_USER" "$LOG_DIR/api.log" "$LOG_DIR/api.err.log"
 systemctl daemon-reload
 systemctl enable "$SERVICE"
 systemctl restart "$SERVICE"
+
+REMIND_SERVICE="randomtouch-${ENV}-remind"
+REMIND_TIMER="${REMIND_SERVICE}.timer"
+log "写入提醒定时任务 $REMIND_TIMER"
+cat > "/etc/systemd/system/${REMIND_SERVICE}.service" <<EOF
+[Unit]
+Description=RandomTouch daily remind (${ENV})
+After=network.target
+
+[Service]
+Type=oneshot
+User=$SVC_USER
+Group=$SVC_USER
+WorkingDirectory=$CURRENT/server
+EnvironmentFile=$ENV_FILE
+Environment=TZ=Asia/Shanghai
+ExecStart=/bin/sh -c 'exec $NODE_BIN $CURRENT/server/scripts/send-reminders.js >> $LOG_DIR/remind.log 2>&1'
+NoNewPrivileges=true
+PrivateTmp=true
+EOF
+
+cat > "/etc/systemd/system/${REMIND_TIMER}" <<EOF
+[Unit]
+Description=RandomTouch daily remind timer (${ENV})
+
+[Timer]
+OnCalendar=*:0/10
+Persistent=true
+Unit=${REMIND_SERVICE}.service
+
+[Install]
+WantedBy=timers.target
+EOF
+
+touch "$LOG_DIR/remind.log"
+chown "$SVC_USER:$SVC_USER" "$LOG_DIR/remind.log"
+systemctl daemon-reload
+systemctl enable --now "$REMIND_TIMER"
 
 # ── 11. Nginx ─────────────────────────────────────────────────────
 log "写入 Nginx 站点"

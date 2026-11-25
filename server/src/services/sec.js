@@ -30,10 +30,11 @@ async function checkText({ content, openid, scene = 2 }) {
   }
 }
 
-/* 图片检测是异步回调式；提交时只能返回 pending（有图）或 none。 */
+/* 图片检测是异步回调式；提交时只能返回 pending（有图）或 none。
+ * 返回 { status, traceId }：traceId 用于回调时定位业务对象。 */
 async function checkMedia({ mediaUrl, openid }) {
-  if (!mediaUrl) return 'none';
-  if (config.secMode !== 'real') return 'pass';
+  if (!mediaUrl) return { status: 'none', traceId: '' };
+  if (config.secMode !== 'real') return { status: 'pass', traceId: '' };
   try {
     const token = await getAccessToken();
     const { data } = await axios.post(
@@ -41,10 +42,10 @@ async function checkMedia({ mediaUrl, openid }) {
       { media_url: mediaUrl, media_type: 2, version: 2, scene: 2, openid },
       { timeout: 8000 }
     );
-    if (!data || data.errcode !== 0) return 'pending';
-    return 'pending';
+    if (!data || data.errcode !== 0) return { status: 'pending', traceId: '' };
+    return { status: 'pending', traceId: String(data.trace_id || '') };
   } catch (e) {
-    return 'pending';
+    return { status: 'pending', traceId: '' };
   }
 }
 

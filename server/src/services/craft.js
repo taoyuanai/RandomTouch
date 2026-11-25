@@ -1,7 +1,7 @@
 /* 我的创作：已发布（sets）+ 审核中（set_reviews）。草稿只留在客户端。 */
 const { pool } = require('../db');
 const { secRejected } = require('../http/errors');
-const { checkText } = require('./sec');
+const { checkText, checkMedia } = require('./sec');
 const time = require('./time');
 const { buildPayloads, SET_SELECT } = require('./setPayload');
 
@@ -54,6 +54,8 @@ async function submitCraft(user, draftInput) {
 
   const status = await checkText({ content: body.slice(0, 2500), openid: user.openid });
   if (status === 'risky') throw secRejected();
+  const coverImage = String(draft.coverImage || '');
+  const media = await checkMedia({ mediaUrl: coverImage, openid: user.openid });
 
   const now = Date.now();
   const payload = {
@@ -70,10 +72,20 @@ async function submitCraft(user, draftInput) {
     pool: cards,
     status: 'reviewing',
   };
-  await pool.query(
+  const [ins] = await pool.query(
     'INSERT INTO set_reviews (user_id, payload, status, submitted_ts, submitted_text) VALUES (?,?,?,?,?)',
     [user.id, JSON.stringify(payload), 'reviewing', now, time.todayMD(now)]
   );
+  if (media.traceId) {
+    try {
+      await pool.query(
+        `INSERT IGNORE INTO sec_media_tasks
+          (trace_id, kind, ref_id, user_id, status, created_ts, updated_ts)
+         VALUES (?, 'cover', ?, ?, 'pending', ?, ?)`,
+        [media.traceId, ins.insertId, user.id, now, now]
+      );
+    } catch (e) { /* 图片回调任务写入失败不阻断投稿 */ }
+  }
   return { status: 'submitted' };
 }
 
