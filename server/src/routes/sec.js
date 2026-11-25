@@ -38,6 +38,35 @@ async function applyMediaResult({ traceId, suggest }) {
   return true;
 }
 
+/* 微信后台配置消息推送时的 URL 验证（GET）：验签后原样返回 echostr */
+router.get('/callback', (req, res) => {
+  const q = req.query || {};
+  const { token, aesKey } = config.wxCallback;
+  if (!token) return reply(res, 503, 'callback not configured');
+
+  let echo = String(q.echostr || '');
+  if (q.encrypt_type === 'aes' || q.msg_signature) {
+    const ok = verifyEncryptedSignature({
+      token, timestamp: q.timestamp, nonce: q.nonce, encrypt: echo, msgSignature: q.msg_signature,
+    });
+    if (!ok) return reply(res, 401, 'invalid signature');
+    if (!aesKey) return reply(res, 503, 'aes key not configured');
+    try {
+      const dec = decryptMessage(echo, aesKey);
+      if (config.wx.appid && dec.appid !== config.wx.appid) return reply(res, 401, 'appid mismatch');
+      echo = dec.msg;
+    } catch (e) {
+      return reply(res, 400, 'decrypt failed');
+    }
+  } else {
+    const ok = verifySignature({
+      token, timestamp: q.timestamp, nonce: q.nonce, signature: q.signature,
+    });
+    if (!ok) return reply(res, 401, 'invalid signature');
+  }
+  return reply(res, 200, echo);
+});
+
 router.post('/callback', async (req, res) => {
   const q = req.query || {};
   const { token, aesKey } = config.wxCallback;
