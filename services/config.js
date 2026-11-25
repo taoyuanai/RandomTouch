@@ -9,7 +9,7 @@
  * 其余开关由 profile 统一控制，避免漏改 USE_MOCK / DEBUG。
  */
 const ENV = 'dev'; // 'dev' | 'prod'
-const PROD_API_BASE = ''; // TODO 上线前填：'https://api.example.com/api/v1'
+const PROD_API_BASE = 'https://randomtouch.site/api/v1'; // 生产域名（ICP 备案通过后生效）
 
 const PROFILES = {
   dev: { USE_MOCK: true, DEBUG: true, API_BASE: '' },
