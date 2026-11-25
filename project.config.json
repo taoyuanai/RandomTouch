@@ -28,7 +28,18 @@
     "ignore": [
       { "type": "folder", "value": "server" },
       { "type": "folder", "value": "deploy" },
-      { "type": "folder", "value": "node_modules" }
+      { "type": "folder", "value": "node_modules" },
+      { "type": "folder", "value": "preview" },
+      { "type": "folder", "value": "downloads" },
+      { "type": "folder", "value": "docs" },
+      { "type": "folder", "value": "tools" },
+      { "type": "file", "value": "README.md" },
+      { "type": "file", "value": "CLAUDE.md" },
+      { "type": "file", "value": "contract.md" },
+      { "type": "file", "value": "decisions.md" },
+      { "type": "file", "value": "卡集文案总览.md" },
+      { "type": "file", "value": "卡集核心文案.md" },
+      { "type": "file", "value": "data.js" }
     ],
     "include": []
   },

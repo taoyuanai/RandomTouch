@@ -315,12 +315,27 @@ systemctl restart "$SERVICE"
 log "写入 Nginx 站点"
 mkdir -p /etc/nginx/conf.d
 cat > "/etc/nginx/conf.d/randomtouch-${ENV}.conf" <<EOF
+# 基础限流：同一 IP 的 API 20 r/s，登录 30 r/min（突发允许 5 次）
+limit_req_zone \$binary_remote_addr zone=rt_${ENV}_api:10m rate=20r/s;
+limit_req_zone \$binary_remote_addr zone=rt_${ENV}_login:10m rate=30r/m;
+limit_req_status 429;
+
 server {
     listen 80;
     server_name $DOMAIN;
     client_max_body_size 6m;
 
+    location = /api/v1/auth/login {
+        limit_req zone=rt_${ENV}_login burst=5 nodelay;
+        proxy_pass http://127.0.0.1:$PORT;
+        proxy_set_header Host \$host;
+        proxy_set_header X-Real-IP \$remote_addr;
+        proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto \$scheme;
+        proxy_read_timeout 30s;
+    }
     location /api/ {
+        limit_req zone=rt_${ENV}_api burst=40 nodelay;
         proxy_pass http://127.0.0.1:$PORT;
         proxy_set_header Host \$host;
         proxy_set_header X-Real-IP \$remote_addr;

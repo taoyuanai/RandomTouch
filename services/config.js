@@ -1,9 +1,28 @@
+/* 环境配置
+ * ────────────────────────────────────────────────────────────
+ * 本地开发 / 开发者工具演示：ENV = 'dev'（走 services/mock）
+ * 提审 / 正式环境：          ENV = 'prod'（走 services/real）
+ *
+ * 上线前只改两处：
+ *   1) ENV = 'prod'
+ *   2) PROD_API_BASE = 'https://你的已备案域名/api/v1'
+ * 其余开关由 profile 统一控制，避免漏改 USE_MOCK / DEBUG。
+ */
+const ENV = 'dev'; // 'dev' | 'prod'
+const PROD_API_BASE = ''; // TODO 上线前填：'https://api.example.com/api/v1'
+
+const PROFILES = {
+  dev: { USE_MOCK: true, DEBUG: true, API_BASE: '' },
+  prod: { USE_MOCK: false, DEBUG: false, API_BASE: PROD_API_BASE },
+};
+const profile = PROFILES[ENV] || PROFILES.dev;
+
 module.exports = {
-  USE_MOCK: true, // Phase 2 切 false 前必须完成 real/index.js
-  DEBUG: true, // 提审前必须 false：压制 __apiDebug 后门
-  CLOUD_ENV: '', // 填入云开发环境 ID 后启用小程序码（自建后端上线后可留空）
-  // 自建后端地址，必须 HTTPS 且已在小程序后台配置 request/uploadFile/downloadFile 域名。
-  // 本地联调可填 http://127.0.0.1:3000/api/v1 并在开发者工具勾选「不校验合法域名」。
-  API_BASE: '',
+  ENV,
+  USE_MOCK: profile.USE_MOCK,
+  DEBUG: profile.DEBUG,
+  CLOUD_ENV: '', // 可选：填入云开发环境 ID 后启用云函数小程序码；自建后端已提供 /qr
+  API_BASE: profile.API_BASE,
   TOKEN_KEY: 'dsm_token',
+  TMPL_IDS: [], // 订阅消息模板 ID；为空时客户端走兜底 toast（≤2 个入口）
 };
