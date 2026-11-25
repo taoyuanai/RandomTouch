@@ -68,6 +68,7 @@ async function main() {
       const [[creator]] = await conn.query('SELECT id FROM creators WHERE name = ?', [creatorName]);
 
       const id = Number(j.id) > 0 ? Number(j.id) : nextId++;
+      nextId = Math.max(nextId, id + 1);
       const pool = j.pool || [];
       const sig = j.signatureIdx != null ? Number(j.signatureIdx) : -1;
       const dateText = String(j.date || time.todayMD(now)).slice(0, 8);

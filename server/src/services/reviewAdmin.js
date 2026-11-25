@@ -96,6 +96,9 @@ async function approveReview(reviewId) {
     const title = String(draft.title).trim();
     const count = draft.pool.length;
     const sig = draft.signatureIdx != null ? Number(draft.signatureIdx) : -1;
+    // 知识类必须带免责声明：创作者编辑器没有该字段，审核通过时补默认文案
+    const disclaimer = String(draft.disclaimer || '').trim()
+      || (draft.cat === 'know' ? '内容仅供轻松阅读，不构成专业建议' : '');
 
     await conn.query(
       `INSERT INTO sets
@@ -107,7 +110,7 @@ async function approveReview(reviewId) {
         draft.cat, draft.type, Number(draft.price || 0), Number(draft.trial || 0), count,
         sig, String(draft.signatureNote || '').slice(0, 64),
         String(draft.intro || ''), creator.id, 0, time.todayKey(now), time.todayMD(now),
-        String(draft.disclaimer || '').slice(0, 64), 0, 'published', 0, 0, 0, now]
+        disclaimer.slice(0, 64), 0, 'published', 0, 0, 0, now]
     );
 
     for (let i = 0; i < draft.pool.length; i++) {

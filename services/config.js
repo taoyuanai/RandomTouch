@@ -16,6 +16,9 @@ const PROFILES = {
   prod: { USE_MOCK: false, DEBUG: false, API_BASE: PROD_API_BASE },
 };
 const profile = PROFILES[ENV] || PROFILES.dev;
+if (ENV === 'prod' && !PROD_API_BASE) {
+  console.error('[config] ENV=prod 但 PROD_API_BASE 为空，上线前必须填写已备案 HTTPS 域名');
+}
 
 module.exports = {
   ENV,
