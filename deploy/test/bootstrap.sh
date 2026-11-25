@@ -244,6 +244,10 @@ else
 fi
 DB_PASS="$(grep '^DB_PASSWORD=' "$ENV_FILE" | cut -d= -f2-)"
 [ -n "$DB_PASS" ] || die ".env 缺少 DB_PASSWORD"
+if [ "$ENV" = "prod" ]; then
+  grep -q 'CHANGE_ME' "$ENV_FILE" && die "生产 .env 仍包含 CHANGE_ME，请先填写微信/COS/回调密钥"
+  grep -q '^SEC_MODE=real' "$ENV_FILE" || die "生产 .env 必须设置 SEC_MODE=real"
+fi
 
 # 供人工执行 node 脚本时加载环境变量
 ENV_SH="$SHARED/env.sh"
