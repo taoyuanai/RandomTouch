@@ -367,7 +367,11 @@ systemctl enable --now "$REMIND_TIMER"
 # ── 11. Nginx ─────────────────────────────────────────────────────
 log "写入 Nginx 站点"
 mkdir -p /etc/nginx/conf.d
-cat > "/etc/nginx/conf.d/randomtouch-${ENV}.conf" <<EOF
+NGINX_CONF="/etc/nginx/conf.d/randomtouch-${ENV}.conf"
+if [ "$ENV" = "prod" ] && [ -f "$NGINX_CONF" ]; then
+  log "保留已有 $NGINX_CONF（生产 HTTPS 配置不被覆盖）"
+else
+cat > "$NGINX_CONF" <<EOF
 # 基础限流：同一 IP 的 API 20 r/s，登录 30 r/min（突发允许 5 次）
 limit_req_zone \$binary_remote_addr zone=rt_${ENV}_api:10m rate=20r/s;
 limit_req_zone \$binary_remote_addr zone=rt_${ENV}_login:10m rate=30r/m;
@@ -402,6 +406,7 @@ server {
     }
 }
 EOF
+fi
 
 # 按 IP 访问时避免命中 Nginx 默认站点
 if [ -e /etc/nginx/sites-enabled/default ]; then

@@ -82,6 +82,8 @@ sudo nginx -t && sudo systemctl reload nginx
 curl -fsS https://api.example.com/healthz
 ```
 
+> 之后再执行 bootstrap 时，`ENV=prod` 会保留已存在的 Nginx 配置，不会把 HTTPS 覆盖回 HTTP。
+
 ### 1.4 导入正式内容
 
 ```bash
