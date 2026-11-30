@@ -7,7 +7,7 @@
 .dk-stage{width:min(380px,84vw);margin:18px auto 0;padding:0;display:block;position:relative;aspect-ratio:5/7}
 .dk-card{position:relative;width:100%;height:100%;max-width:none;aspect-ratio:auto;border:1px solid var(--v6-line);border-radius:22px;background:var(--v6-surface);box-shadow:0 14px 34px rgba(32,33,36,.10);perspective:1100px;overflow:visible;transition:transform .18s ease-out,box-shadow .18s ease-out}
 .dk-card-press{transform:translateY(2px) scale(.994);box-shadow:0 8px 22px rgba(32,33,36,.08)}
-.dk-fx{position:absolute;right:16px;top:16px;z-index:6;width:64px;height:34px;pointer-events:none;opacity:0;animation:dkFxLife 2.4s cubic-bezier(.2,.75,.3,1) both}
+.dk-fx{position:absolute;right:16px;top:16px;z-index:6;width:64px;height:34px;pointer-events:none;opacity:0;animation:dkFxReveal 2.8s cubic-bezier(.2,.75,.3,1) both}
 .dk-fx-core,.dk-fx-r,.dk-fx-arc{display:none}
 .dk-fx-spark .dk-fx-core{display:block;position:absolute;left:50%;top:50%;width:9px;height:9px;border-radius:2px;background:var(--v6-orange);transform:translate(-50%,-50%) rotate(45deg)}
 .dk-fx-spark .dk-fx-r{display:block;position:absolute;left:50%;top:50%;width:2px;height:15px;border-radius:2px;background:var(--v6-orange);transform-origin:50% 50%}
@@ -19,7 +19,12 @@
 .dk-fx-rainbow .a{width:58px;height:29px;border-width:3px;border-color:var(--v6-orange) transparent transparent transparent}
 .dk-fx-rainbow .b{width:44px;height:22px;border-width:3px;border-color:var(--v6-orange-200) transparent transparent transparent}
 .dk-fx-rainbow .c{width:30px;height:15px;border-width:3px;border-color:var(--v6-orange-100) transparent transparent transparent}
-@keyframes dkFxLife{0%{opacity:0;transform:translateY(7px) scale(.82)}18%{opacity:1;transform:translateY(0) scale(1)}70%{opacity:1;transform:translateY(-2px) scale(1)}100%{opacity:0;transform:translateY(-12px) scale(1.04)}}
+@keyframes dkFxReveal{
+  0%{opacity:0;transform:translateY(3px) rotateY(-180deg) scale(.84)}
+  36%{opacity:.55;transform:translateY(1px) rotateY(-72deg) scale(.94)}
+  72%{opacity:1;transform:translateY(0) rotateY(0deg) scale(1)}
+  100%{opacity:1;transform:translateY(0) rotateY(0deg) scale(1)}
+}
 @media (prefers-reduced-motion: reduce){.dk-fx{animation-duration:.01s;opacity:0}}
 .dk-edge{inset:0;border:1px solid var(--v6-line);border-radius:22px;background:var(--v6-surface);box-shadow:none;z-index:0}
 .dk-edge.e2{transform:translate(7px,8px)}
