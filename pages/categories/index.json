@@ -1,4 +1,6 @@
 {
-  "navigationBarTitleText": "分类",
-  "usingComponents": {}
+  "navigationStyle": "custom",
+  "usingComponents": {
+    "v6-topbar": "/components/v6-topbar/v6-topbar"
+  }
 }

@@ -1,4 +1,6 @@
 {
-  "navigationBarTitleText": "搜索",
-  "usingComponents": {}
+  "navigationStyle": "custom",
+  "usingComponents": {
+    "set-row": "/components/set-row/set-row"
+  }
 }

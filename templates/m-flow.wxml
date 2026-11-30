@@ -1,149 +1,164 @@
 <import src="/templates/card.wxml"/>
 <!-- D6 · 流程弹层：record / bigCard / poster / dp（cards/set/draw/map） -->
-<!-- ═══════════════════ 盖邮戳 / 回信 ═══════════════════ -->
-  <view class="modal {{record.show ? 'show' : ''}}" id="recordModal">
-    <view class="sheet bottom-sheet">
-      <view class="modal-kind">盖 上 今 天 的 邮 戳</view>
-      <view class="modal-title">{{record.title}}</view>
-      <view class="t-p modal-body">{{record.sub}}</view>
-      <view class="rc-photo {{record.hasImg ? 'has' : ''}}" bindtap="choosePhoto">
-        <image wx:if="{{record.hasImg}}" class="t-img" src="{{record.img}}" mode="aspectFill" />
-        <view class="rc-photo-del" wx:if="{{record.hasImg}}" catchtap="clearPhoto">×</view>
-        <view class="rc-photo-empty" wx:else>
-          <image class="t-svg" src="/assets/icons/camera-soft.png" mode="aspectFit" />
-          <text class="t-span">拍下今天 · 或从相册选</text>
+<!-- ═══════════════════ 盖邮戳 / 回信（V4 满幅三态） ═══════════════════ -->
+  <view class="modal st-modal {{record.show ? 'show' : ''}}" id="recordModal">
+    <view class="st-page v6-stamp-page {{record.mode}}">
+      <view class="v6-topbar" style="padding-top:{{statusBarHeight}}px">
+        <view class="v6-topbar-inner">
+          <view class="v6-icon-btn" hover-class="hm-press" bindtap="closeRecord">
+            <image class="v6-icon" src="/assets/icons/v6/arrow-left-ink.png" mode="aspectFit" />
+          </view>
+          <text class="v6-topbar-title">盖戳记录</text>
+          <view class="v6-topbar-spacer"></view>
         </view>
       </view>
-      <view class="rc-crop-tip">照片会按 4:3 比例裁剪 · 可拖动缩放取景</view>
-      <view class="form-row" style="margin-top:var(--space-4)">
-        <textarea class="fi" maxlength="50" value="{{record.note}}" bindinput="onRecordNote" placeholder="也可以只写一句话，不传图"></textarea>
-        <view class="t-p rc-count"><text class="t-b">{{record.count}}</text>/50</view>
+
+      <view class="v6-stamp-heading">
+        <text class="v6-stamp-date">{{record.stampDate}}</text>
+        <view class="v6-stamp-title">把这一刻，留在今天。</view>
       </view>
-      <view class="modal-actions">
-        <button class="cta solid" disabled="{{record.saving}}" bindtap="saveStamp">{{record.saving ? '盖戳中…' : record.saveText}}</button>
-        <button class="ghost" bindtap="closeRecord">暂时不记</button>
+
+      <view class="v6-stamp-canvas {{record.stamped ? 'is-stamped' : ''}}">
+        <view wx:if="{{record.hasImg}}" class="v6-stamp-photo-wrap" bindtap="choosePhoto">
+          <image class="v6-stamp-photo" src="{{record.img}}" mode="aspectFill" />
+        </view>
+        <view wx:else class="v6-stamp-placeholder" bindtap="choosePhoto">
+          <text class="v6-stamp-word">{{record.word}}</text>
+          <view class="v6-stamp-ring"></view>
+        </view>
+
+        <view class="v6-stamp-note-field">
+          <textarea class="v6-stamp-note-input" maxlength="50" value="{{record.note}}"
+                    disabled="{{record.readOnly}}" bindinput="onRecordNote"
+                    placeholder="写下今天的一点心情，比如：今天决定不再赶时间了。"></textarea>
+          <text class="v6-stamp-note-count">{{record.count}}/50</text>
+        </view>
+
+        <view class="v6-stamp-foot">
+          <text class="v6-stamp-meta">{{record.word}} · {{record.setTitle}}</text>
+          <view wx:if="{{!record.stamped}}" class="v6-stamp-photo-actions">
+            <view class="v6-stamp-photo-btn" hover-class="hm-press" bindtap="choosePhoto">
+              {{record.hasImg ? '更换照片' : '添加照片'}}
+            </view>
+            <view wx:if="{{record.hasImg}}" class="v6-stamp-photo-del" hover-class="hm-press" bindtap="clearPhoto">
+              <image class="v6-icon" src="/assets/icons/v6/trash-ink.png" mode="aspectFit" />
+            </view>
+          </view>
+        </view>
+
+        <view wx:if="{{record.stamped}}" class="v6-date-stamp">
+          <text>今日</text>
+          <text>已记</text>
+          <text class="v6-date-stamp-d">{{record.stampShort || record.stampDate}}</text>
+        </view>
       </view>
-      <view class="modal-meta">只给自己看 · 不记录也不影响任何功能</view>
+
+      <view class="v6-stamp-form">
+        <block wx:if="{{record.stamped}}">
+          <view class="v6-stamp-success">这一刻已经盖好戳了</view>
+          <view class="v6-btn primary" hover-class="hm-press" bindtap="closeRecord">收进册子</view>
+          <view class="v6-btn text" hover-class="hm-press" bindtap="shareRecord">同时分享这张卡</view>
+        </block>
+        <button wx:else class="v6-btn primary" disabled="{{record.saving}}"
+                bindtap="saveStamp">{{record.saving ? '盖戳中…' : '确认盖戳'}}</button>
+      </view>
     </view>
   </view>
 
-  
-
-<!-- ═══════════════════ 大卡弹层 ═══════════════════ -->
+<!-- ═══════════════════ 大卡弹层 · V6 ═══════════════════ -->
   <view class="modal centered {{bigCard.show ? 'show' : ''}}" id="cardModal">
-    <view class="sheet" style="padding-top:var(--space-8)">
-      <button class="close-btn" bindtap="closeBigCard" style="position:absolute;top:12px;right:12px;z-index:10">✕</button>
-      <view class="bigcard {{bigCard.flipped ? 'flipped' : ''}} {{bigCard.lit ? 'lit' : ''}}" id="bigcard" bindtap="toggleBigCardFlip"
-            style="--cw:264px;--ch:374px">
-        <view class="card-inner">
-          <view class="card-face front"><template is="cardFront" data="{{c: bigCard.front}}"/></view>
-          <view class="card-face back"><template is="cardBack" data="{{c: bigCard.back}}"/></view>
+    <view class="sheet v6-bigcard-sheet">
+      <view class="v6-sheet-handle"></view>
+      <view class="v6-icon-btn v6-bigcard-close" hover-class="hm-press" bindtap="closeBigCard">
+        <image class="v6-icon" src="/assets/icons/v6/x-ink.png" mode="aspectFit" />
+      </view>
+
+      <view class="v6-bigcard {{bigCard.flipped ? 'flipped' : ''}}" bindtap="toggleBigCardFlip">
+        <view class="v6-bigcard-inner">
+          <view class="v6-bigcard-face back">
+            <template is="v6CardWord" data="{{c: bigCard.front}}" />
+          </view>
+          <view class="v6-bigcard-face front {{bigCard.back.photoMode ? 'is-photo' : ''}}">
+            <template is="v6CardExplain" data="{{c: bigCard.back}}" />
+          </view>
         </view>
       </view>
 
-      <!-- 大卡操作行：回看任意一张卡时都可分享 -->
-      <view class="bigcard-actions">
-        <button class="cta secondary" bindtap="openPoster"
-                data-type="big"
-                data-sid="{{bigCard.back.sid}}"
-                data-idx="{{bigCard.back.idx}}">
-          {{bigCard.back.rec ? '分享这张明信片' : '分享这张卡'}}
-        </button>
+      <view class="v6-btn secondary v6-bigcard-share" hover-class="hm-press" bindtap="openPoster"
+            data-type="big" data-sid="{{bigCard.back.sid}}" data-idx="{{bigCard.back.idx}}">
+        {{bigCard.back.rec ? '分享这张明信片' : '分享这张卡'}}
       </view>
     </view>
   </view>
-
-  
 
 <!-- ═══════════════════ 分享海报 / 纪念册 ═══════════════════ -->
   <view class="modal centered {{poster.show ? 'show' : ''}}" id="posterModal">
     <view class="sheet poster-sheet {{poster.booklet ? 'booklet' : ''}} {{poster.ratio === '916' && !poster.booklet ? 'scroll' : ''}}">
       <button class="close-btn" bindtap="hidePoster" style="position:absolute;top:12px;right:12px;z-index:10">×</button>
       <view id="posterContent">
-        <!-- Type A-916 · 单卡高亮 · 朋友圈 9:16 -->
-        <view wx:if="{{poster.kind === 'highlight' && poster.ratio === '916'}}"
-              class="poster-card poster-h916 {{poster.sig ? 'sig' : ''}}">
-          <image wx:if="{{poster.rec && poster.rec.img}}" class="h916-bg" src="{{poster.rec.img}}" mode="aspectFill" />
-          <view wx:if="{{poster.rec && poster.rec.img}}" class="h916-veil"></view>
-          <view class="h916-inner">
-            <view class="poster-head h916-head">
-              <view class="poster-brand">今日做点小事</view>
-              <view class="poster-date">{{poster.date}}</view>
+        <!-- Type A · 单卡分享卡（V6） -->
+        <block wx:if="{{poster.kind === 'highlight'}}">
+          <view wx:if="{{poster.rec && poster.rec.img}}"
+                class="v6-photo-poster {{poster.ratio === '916' ? 'is-916' : 'is-34'}}">
+            <view class="v6-photo-poster-media">
+              <image class="v6-photo-poster-img" src="{{poster.rec.img}}" mode="aspectFill" />
+              <view class="v6-photo-poster-top">
+                <text class="v6-photo-poster-brand">✦ 今日做点小事</text>
+                <text class="v6-photo-poster-stamp">{{poster.stampText}}</text>
+              </view>
+              <view class="v6-photo-poster-sig" wx:if="{{poster.sig}}">题眼</view>
             </view>
-            <view class="h916-body">
-              <view class="h916-card">
-                <view class="h916-bar {{poster.sig ? 'sig' : ''}}"></view>
-                <view class="h916-cardtop">
-                  <text class="h916-no">{{poster.no}}</text>
-                  <text class="h916-sig" wx:if="{{poster.sig}}">题眼</text>
+            <view class="v6-photo-poster-panel">
+              <text class="v6-photo-poster-note">{{poster.rec.note || poster.text}}</text>
+              <text class="v6-photo-poster-source">{{poster.creator ? '@' + poster.creator + ' · ' : ''}}来自《{{poster.setTitle}}》<text wx:if="{{poster.collect}}"> · 已点亮 {{poster.gotN}}/{{poster.count}}</text></text>
+              <view class="v6-photo-poster-bottom">
+                <text class="v6-photo-poster-cta">扫码，抽你的一签</text>
+                <view class="v6-photo-poster-qr">
+                  <image wx:if="{{poster.qrSrc}}" class="v6-photo-poster-qr-img" src="{{poster.qrSrc}}" mode="aspectFit"/>
+                  <text wx:else class="v6-photo-poster-qr-t">搜一搜</text>
                 </view>
-                <view class="h916-word {{poster.wordCls}}">{{poster.word}}</view>
-                <view class="h916-explain" wx:if="{{poster.text}}">{{poster.text}}</view>
-                <view class="h916-set">《{{poster.setTitle}}》</view>
-              </view>
-              <view class="h916-stamp">
-                <text class="h916-stamp-date">{{poster.rec ? poster.rec.stampDate : poster.date}}</text>
-              </view>
-            </view>
-            <view class="h916-quote" wx:if="{{poster.rec && poster.rec.note}}">「{{poster.rec.note}}」</view>
-            <view class="h916-src">@{{poster.creator}} · 《{{poster.setTitle}}》</view>
-            <view class="h916-foot">
-              <view class="h916-cta">扫码，抽你的一签</view>
-              <view class="poster-qr big">
-                <image wx:if="{{poster.qrSrc}}" class="poster-qr-img" src="{{poster.qrSrc}}" mode="aspectFit"/>
-                <text wx:else class="poster-qr-t">搜一搜</text>
               </view>
             </view>
           </view>
-        </view>
 
-        <!-- Type A · 单卡高亮 -->
-        <view wx:elif="{{poster.kind === 'highlight'}}" class="poster-card {{poster.sig ? 'sig' : ''}}">
-          <view class="poster-head">
-            <view class="poster-brand">今日做点小事</view>
-            <view class="poster-date">{{poster.date}}</view>
+          <view wx:else class="v6-poster {{poster.ratio === '916' ? 'is-916' : 'is-34'}} is-text">
+          <view class="v6-poster-head">
+            <text class="v6-poster-brand">✦ 今日做点小事</text>
+            <text class="v6-poster-stamp">{{poster.stampText}}</text>
           </view>
-          <view class="poster-highlight">
-            <view class="ph-content">
-              <view class="ph-no">{{poster.no}}</view>
-              <view class="ph-title">{{poster.word}}</view>
-              <view class="ph-text">{{poster.text}}</view>
+
+          <view class="v6-poster-card">
+            <view class="v6-poster-visual {{poster.rec && poster.rec.img ? 'has-img' : 'is-text'}}">
+              <image wx:if="{{poster.rec && poster.rec.img}}" class="v6-poster-img" src="{{poster.rec.img}}" mode="aspectFill" />
+              <text wx:else class="v6-poster-word {{poster.wordCls}}">{{poster.word}}</text>
+              <view class="v6-poster-sig" wx:if="{{poster.sig}}">题眼</view>
             </view>
-            <view class="ph-set">来自 <text class="t-b">《{{poster.setTitle}}》</text></view>
-            <view class="poster-sig-stamp" wx:if="{{poster.sig}}">题眼</view>
-          </view>
-          <view class="poster-setinfo">
-            <view class="set-cover"><text>{{poster.setCover}}</text></view>
-            <text class="t-span">{{poster.setInfo}}</text>
-          </view>
 
-          <view class="poster-sig-note" wx:if="{{poster.sig && poster.signatureNote && !poster.rec}}">✦ 「{{poster.signatureNote}}」</view>
-
-          <view class="poster-rec" wx:if="{{poster.rec}}">
-            <view class="poster-rec-label">· 回 信 ·</view>
-            <block wx:if="{{poster.rec.img}}">
-              <view class="pc-photo">
-                <image class="t-img" src="{{poster.rec.img}}" mode="aspectFill" />
-                <view class="stamp"><text class="stamp-text">{{poster.rec.stampDate}}</text></view>
+            <view class="v6-poster-body">
+              <text class="v6-poster-explain">{{poster.text}}</text>
+              <text class="v6-poster-note" wx:if="{{poster.rec && poster.rec.note}}">「{{poster.rec.note}}」</text>
+              <view class="v6-poster-meta">
+                <text class="v6-poster-creator">@{{poster.creator}}</text>
+                <text class="v6-poster-no">{{poster.no}}</text>
               </view>
-              <view class="t-p poster-rec-note" wx:if="{{poster.rec.note}}">「{{poster.rec.note}}」</view>
-            </block>
-            <view class="poster-rec-strip" wx:else>
-              <view class="t-p">「{{poster.rec.note}}」</view>
-              <view class="stamp"><text class="stamp-text">{{poster.rec.stampDate}}</text></view>
             </view>
           </view>
 
-          <view class="poster-footer">
-            <view class="poster-slogan">{{poster.slogan}}</view>
-            <view class="poster-qr">
-                <image wx:if="{{poster.qrSrc}}" class="poster-qr-img" src="{{poster.qrSrc}}" mode="aspectFit"/>
-                <text wx:else class="poster-qr-t">搜一搜</text>
+          <view class="v6-poster-footer">
+            <view class="v6-poster-source">来自《{{poster.setTitle}}》<text wx:if="{{poster.collect}}"> · 已点亮 {{poster.gotN}}/{{poster.count}}</text></view>
+            <view class="v6-poster-bottom">
+              <view class="v6-poster-cta">扫码，抽你的一签</view>
+              <view class="v6-poster-qr">
+                <image wx:if="{{poster.qrSrc}}" class="v6-poster-qr-img" src="{{poster.qrSrc}}" mode="aspectFit"/>
+                <text wx:else class="v6-poster-qr-t">搜一搜</text>
               </view>
+            </view>
           </view>
         </view>
 
         <!-- Type B-916 · 抽空纪念 · 朋友圈 9:16 -->
+        </block>
+
         <view wx:elif="{{poster.kind === 'memorial' && poster.ratio === '916'}}"
               class="poster-card poster-memorial poster-m916">
           <view class="poster-head">
@@ -349,7 +364,7 @@
       </view>
 
       <view class="poster-actions">
-        <view class="poster-ratio" wx:if="{{!poster.booklet}}">
+        <view class="poster-ratio" wx:if="{{poster.kind === 'highlight' || !poster.booklet}}">
           <button class="{{poster.ratio === '34' ? 'on' : ''}}" bindtap="setPosterRatio" data-ratio="34">3:4</button>
           <button class="{{poster.ratio === '916' ? 'on' : ''}}" bindtap="setPosterRatio" data-ratio="916">9:16</button>
         </view>

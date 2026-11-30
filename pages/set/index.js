@@ -1,5 +1,5 @@
 // pages/set/index.js — 卡集详情（原生导航）
-const { createPage } = require('../../lib/shared.js');
+const { createPage, nav } = require('../../lib/shared.js');
 const core = require('../../lib/core.js');
 const page = createPage('set');
 Object.assign(page, {
@@ -12,8 +12,10 @@ Object.assign(page, {
       this._setRecTab = 'related';
     }
     if (this.S.cur == null) { wx.switchTab({ url: '/pages/home/index' }); return; }
-    this.setData({ statusBarHeight: 0, navTop: 0 });
+    const m = nav.metrics();
+    this.setData({ statusBarHeight: m.statusBarHeight, navTop: 0 });
     core.ensureBoot()
+      .then(() => core.ensureSetDetail(this.S.cur))
       .then(() => { this.renderSetPage(); this.setData({ booting: false }); })
       .catch(() => this.setData({ bootError: true, booting: false }));
   },
@@ -21,9 +23,15 @@ Object.assign(page, {
     if (!this.S) return;
     this.S.lastActive = Date.now();
     if (!this.S.booted || this.S.cur == null) return;
-    core.syncOnShow().then(() => this.renderSetPage());
+    core.syncOnShow()
+      .then(() => core.ensureSetDetail(this.S.cur))
+      .then(() => this.renderSetPage())
+      .catch(() => {});
   },
   onUnload() { this.teardownSetObservers(); },
+  backSetPage() {
+    wx.navigateBack({ fail: () => wx.switchTab({ url: '/pages/home/index' }) });
+  },
   onShareAppMessage() {
     const s = this.S.sets.find(x => x.id === this.S.cur);
     if (s) return { title: `《${s.title}》 · 今天来抽一签`, path: `/pages/set/index?sid=${s.id}&from=share` };
