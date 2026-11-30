@@ -15,6 +15,7 @@ const os = require('os');
 const path = require('path');
 const zlib = require('zlib');
 const COS = require('cos-nodejs-sdk-v5');
+const Redis = require('ioredis');
 const config = require('../src/config');
 
 const PREFIX = String(process.env.BACKUP_PREFIX || 'backups').replace(/^\/+|\/+$/g, '');
@@ -96,26 +97,55 @@ function mysqlRoot(args) {
   }
   return execFileSync('mysql', ['-uroot', ...args], opts);
 }
-function mysqlDump() {
-  return execFileSync('mysqldump', [
-    '--single-transaction', '--quick', '--routines', '--triggers', '--events',
-    '--default-character-set=utf8mb4',
-    '-h', config.db.host, '-P', String(config.db.port),
-    '-u', config.db.user, config.db.database,
-  ], {
-    env: Object.assign({}, process.env, { MYSQL_PWD: config.db.password }),
-    maxBuffer: 1024 * 1024 * 1024,
-  });
+function mysqlDefaultsFile() {
+  const tmp = path.join(os.tmpdir(), `rt-my-${process.pid}.cnf`);
+  const quote = v => '"' + String(v).replace(/\\/g, '\\\\').replace(/"/g, '\\"') + '"';
+  fs.writeFileSync(tmp, [
+    '[client]',
+    `user=${quote(config.db.user)}`,
+    `password=${quote(config.db.password)}`,
+    `host=${quote(config.db.host)}`,
+    `port=${config.db.port}`,
+    'default-character-set=utf8mb4',
+  ].join('\n') + '\n', { mode: 0o600 });
+  return tmp;
 }
-function redisRdb() {
-  const tmp = path.join(os.tmpdir(), `rt-redis-${process.pid}.rdb`);
+function mysqlDump() {
+  const cnf = mysqlDefaultsFile();
   try {
-    execFileSync('redis-cli', ['-u', config.redis.url, '--rdb', tmp], {
-      stdio: ['ignore', 'ignore', 'pipe'], maxBuffer: 64 * 1024 * 1024,
-    });
-    return fs.readFileSync(tmp);
+    return execFileSync('mysqldump', [
+      `--defaults-extra-file=${cnf}`,
+      '--single-transaction', '--quick', '--routines', '--triggers', '--events',
+      config.db.database,
+    ], { maxBuffer: 1024 * 1024 * 1024 });
   } finally {
-    try { fs.unlinkSync(tmp); } catch (e) { /* ignore */ }
+    try { fs.unlinkSync(cnf); } catch (e) { /* ignore */ }
+  }
+}
+
+/* 用 ioredis（已正确解析含特殊字符的密码）触发 BGSAVE，再读取 RDB 文件。 */
+async function redisRdb() {
+  const r = new Redis(config.redis.url, {
+    lazyConnect: true, maxRetriesPerRequest: 1, enableReadyCheck: true,
+  });
+  try {
+    await r.connect();
+    const dirRes = await r.config('GET', 'dir');
+    const dir = dirRes[1];
+    const fileRes = await r.config('GET', 'dbfilename');
+    const file = fileRes[0] === 'dbfilename' ? fileRes[1] : 'dump.rdb';
+    try { await r.bgsave(); } catch (e) { /* 可能已有 BGSAVE 在跑，继续轮询 */ }
+    for (let i = 0; i < 60; i++) {
+      const info = await r.info('persistence');
+      const busy = /rdb_bgsave_in_progress:1/.test(info);
+      const ok = /rdb_last_bgsave_status:ok/.test(info);
+      if (!busy && ok) break;
+      await new Promise(res => setTimeout(res, 1000));
+    }
+    const p = path.join(dir, file);
+    return fs.readFileSync(p);
+  } finally {
+    try { await r.quit(); } catch (e) { /* ignore */ }
   }
 }
 function readState() {
@@ -169,7 +199,7 @@ async function main() {
 
   /* 3) Redis RDB 快照 */
   try {
-    const rdb = redisRdb();
+    const rdb = await redisRdb();
     await putObject(cos, `${PREFIX}/redis/${today}.rdb.gz`, zlib.gzipSync(rdb), 'application/gzip');
     result.redis = true;
   } catch (e) {

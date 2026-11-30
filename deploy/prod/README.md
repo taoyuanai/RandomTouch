@@ -131,8 +131,13 @@ systemctl list-timers 'randomtouch-prod-remind.timer'
 journalctl -u randomtouch-prod-remind -n 50 --no-pager
 ```
 
-- 备份：复制 `deploy/prod/backup.sh` 到 `prod/shared/backup.sh`，按脚本头部 cron 示例配置。
-- 审核投稿：`node scripts/review.js list` / `approve <id>` / `reject <id> --reason=...`
+- 审核后台：`https://randomtouch.site/admin`，令牌为 `.env` 的 `ADMIN_TOKEN`
+  - CLI 备用：`node scripts/review.js list` / `approve <id>` / `reject <id> --reason=...`
+- 每日备份到 COS：复制 `deploy/prod/backup-cos.sh` 到 `prod/shared/backup-cos.sh`，
+  安装 `/etc/cron.d/randomtouch-prod-backup`（03:30）；日志轮转见 `deploy/prod/logrotate-randomtouch`
+  - 路径：`backups/mysql/full/`、`backups/mysql/binlog/`、`backups/redis/`
+  - 保留：全量/Redis 30 天、binlog 14 天；手动执行：
+    `ENV_FILE=/data/project/RandomTouch/prod/shared/.env /data/project/RandomTouch/prod/shared/backup-cos.sh`
 - 提醒：`WX_TMPL_REMIND` 为空时定时任务会跳过；配置后自动生效，每天每用户最多一条。
 - 内容安全回调：`WX_CALLBACK_TOKEN` 必填；安全模式还需 `WX_CALLBACK_AES_KEY`。
 

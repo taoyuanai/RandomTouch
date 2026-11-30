@@ -92,6 +92,7 @@ node scripts/attach-demo.js --openid=<openid>
 ```bash
 # 内容安全异步回调：微信消息推送 URL = https://<域名>/api/v1/sec/callback（JSON）
 # 需要 WX_CALLBACK_TOKEN；安全模式另需 WX_CALLBACK_AES_KEY
+# 运营审核后台（生产）：https://<域名>/admin，令牌 = .env 的 ADMIN_TOKEN
 node scripts/review.js list [reviewing|approved|rejected]
 node scripts/review.js approve <reviewId>
 node scripts/review.js reject <reviewId> --reason="文案"
