@@ -213,6 +213,7 @@ if [ ! -f "$ENV_FILE" ]; then
   # MySQL validate_password 常要求大小写+数字+特殊字符；hex 会被拒绝
   DB_PASS="Aa1!$(openssl rand -hex 16)"
   JWT_SECRET="$(openssl rand -hex 32)"
+  ADMIN_TOKEN_GEN="$(openssl rand -hex 24)"
   cat > "$ENV_FILE" <<EOF
 APP_ENV=$ENV
 HOST=127.0.0.1
@@ -233,6 +234,7 @@ REDIS_PREFIX=$REDIS_PREFIX
 
 JWT_SECRET=$JWT_SECRET
 JWT_EXPIRE=30d
+ADMIN_TOKEN=$ADMIN_TOKEN_GEN
 
 WX_APPID=wx9ad4f56f0b9d1dbc
 WX_SECRET=CHANGE_ME

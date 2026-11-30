@@ -16,6 +16,7 @@
     "remind": "node scripts/send-reminders.js",
     "review": "node scripts/review.js",
     "content:import": "node scripts/import-content.js",
+    "backup:cos": "node scripts/backup-cos.js",
     "test": "node --test test/*.test.js"
   },
   "dependencies": {

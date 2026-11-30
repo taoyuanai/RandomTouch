@@ -1,0 +1,11 @@
+# /etc/logrotate.d/randomtouch-prod
+/data/project/RandomTouch/prod/logs/*.log {
+    daily
+    rotate 14
+    compress
+    delaycompress
+    missingok
+    notifempty
+    copytruncate
+    su rt-test rt-test
+}

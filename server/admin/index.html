@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>今日做点小事 · 审核后台</title>
+<style>
+  :root { --ink:#1f2328; --muted:#6b7280; --line:#e5e7eb; --bg:#f6f7f9; --brand:#ff6b35; --ok:#0f9d58; --bad:#d93025; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:14px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif; }
+  header { background:#fff; border-bottom:1px solid var(--line); padding:14px 20px; display:flex; align-items:center; gap:16px; position:sticky; top:0; z-index:5; }
+  header h1 { font-size:17px; margin:0; font-weight:600; }
+  .token-box { margin-left:auto; display:flex; gap:8px; align-items:center; }
+  input[type=password], input[type=text] { padding:8px 10px; border:1px solid var(--line); border-radius:8px; outline:none; min-width:220px; }
+  input:focus { border-color:var(--brand); }
+  button { border:0; border-radius:8px; padding:8px 14px; cursor:pointer; font-size:13px; background:#eef0f3; color:var(--ink); }
+  button:hover { filter:brightness(0.97); }
+  button.primary { background:var(--brand); color:#fff; }
+  button.ok { background:var(--ok); color:#fff; }
+  button.bad { background:var(--bad); color:#fff; }
+  button:disabled { opacity:.5; cursor:not-allowed; }
+  main { max-width:1120px; margin:0 auto; padding:20px; }
+  .bar { display:flex; gap:8px; align-items:center; margin-bottom:14px; flex-wrap:wrap; }
+  .tabs { display:flex; gap:6px; background:#fff; padding:4px; border-radius:10px; border:1px solid var(--line); }
+  .tabs button { background:transparent; }
+  .tabs button.active { background:var(--ink); color:#fff; }
+  .msg { margin:10px 0; padding:10px 12px; border-radius:8px; display:none; }
+  .msg.show { display:block; }
+  .msg.ok { background:#e8f7ee; color:#116329; }
+  .msg.err { background:#fdecea; color:#8a1c14; }
+  .empty { text-align:center; color:var(--muted); padding:48px 0; }
+  .card { background:#fff; border:1px solid var(--line); border-radius:14px; padding:16px; margin-bottom:14px; }
+  .card-head { display:flex; gap:14px; align-items:flex-start; }
+  .cover { width:84px; height:112px; border-radius:10px; object-fit:cover; background:#eee; flex:none; }
+  .cover.ph { display:flex; align-items:center; justify-content:center; color:#aaa; font-size:12px; }
+  .t { font-size:16px; font-weight:600; margin:0 0 4px; }
+  .meta { color:var(--muted); font-size:12px; }
+  .chips { display:flex; gap:6px; flex-wrap:wrap; margin-top:8px; }
+  .chip { background:#f1f3f5; border-radius:999px; padding:2px 9px; font-size:12px; color:#444; }
+  .chip.warn { background:#fff1e8; color:#a3410c; }
+  .chip.danger { background:#fdecea; color:#8a1c14; }
+  .intro { margin:10px 0 0; color:#333; white-space:pre-wrap; }
+  .pool { margin-top:12px; border-top:1px dashed var(--line); padding-top:10px; }
+  .pool-title { font-size:12px; color:var(--muted); margin-bottom:6px; }
+  .pool-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(240px,1fr)); gap:8px; }
+  .c { background:#fafbfc; border:1px solid var(--line); border-radius:8px; padding:8px 10px; }
+  .c b { display:block; margin-bottom:2px; }
+  .c span { color:#555; font-size:12px; }
+  .sig { margin-top:8px; font-size:12px; color:#8a6d1c; }
+  .actions { display:flex; gap:8px; margin-top:14px; justify-content:flex-end; flex-wrap:wrap; }
+  .actions .reason { min-width:240px; }
+  .status-pill { font-size:12px; padding:2px 9px; border-radius:999px; background:#f1f3f5; }
+  .status-pill.reviewing { background:#fff4e5; color:#8a4b00; }
+  .status-pill.approved { background:#e8f7ee; color:#116329; }
+  .status-pill.rejected { background:#fdecea; color:#8a1c14; }
+  @media (max-width:640px){ .card-head{flex-direction:column} .cover{width:100%;height:180px} }
+</style>
+</head>
+<body>
+<header>
+  <h1>今日做点小事 · 审核后台</h1>
+  <div class="token-box">
+    <input id="token" type="password" placeholder="管理员 Token（ADMIN_TOKEN）" autocomplete="off">
+    <button class="primary" id="saveToken">保存</button>
+  </div>
+</header>
+<main>
+  <div class="bar">
+    <div class="tabs">
+      <button data-status="reviewing" class="active">待审核</button>
+      <button data-status="approved">已通过</button>
+      <button data-status="rejected">已驳回</button>
+    </div>
+    <button id="refresh">刷新</button>
+    <span class="meta" id="count"></span>
+  </div>
+  <div class="msg" id="msg"></div>
+  <div id="list"></div>
+</main>
+<script>
+(function () {
+  var TOKEN_KEY = 'rt_admin_token';
+  var state = { status: 'reviewing', items: [], loading: false };
+  var $ = function (s) { return document.querySelector(s); };
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c];
+    });
+  }
+  function token() { return localStorage.getItem(TOKEN_KEY) || ''; }
+  function msg(text, ok) {
+    var el = $('#msg'); el.className = 'msg show ' + (ok ? 'ok' : 'err'); el.textContent = text;
+    clearTimeout(msg._t); msg._t = setTimeout(function () { el.className = 'msg'; }, 5000);
+  }
+  function api(path, opts) {
+    opts = opts || {};
+    var headers = { 'x-admin-token': token() };
+    if (opts.body) headers['content-type'] = 'application/json';
+    return fetch('/admin/api' + path, {
+      method: opts.method || 'GET',
+      headers: headers,
+      body: opts.body ? JSON.stringify(opts.body) : undefined,
+    }).then(function (r) {
+      return r.json().catch(function () { return { ok: false, message: 'HTTP ' + r.status }; })
+        .then(function (b) { if (!r.ok || b.ok === false) throw new Error(b.message || ('HTTP ' + r.status)); return b; });
+    });
+  }
+  function coverHtml(it) {
+    if (it.coverImage) return '<img class="cover" src="' + esc(it.coverImage) + '" alt="">';
+    return '<div class="cover ph">无封面</div>';
+  }
+  function card(it) {
+    var pool = (it.pool || []).map(function (c, i) {
+      return '<div class="c"><b>' + (i + 1) + '. ' + esc(c.w) + '</b><span>' + esc(c.b) + '</span></div>';
+    }).join('');
+    var sec = it.coverSec ? '<span class="chip ' + (it.coverSec === 'risky' ? 'danger' : 'warn') + '">封面审核：' + esc(it.coverSec) + '</span>' : '';
+    var sig = it.signatureNote || it.signatureIdx >= 0
+      ? '<div class="sig">题眼：#' + (Number(it.signatureIdx) + 1) + ' ' + esc(it.signatureNote || '') + '</div>' : '';
+    var actions = it.status === 'reviewing'
+      ? '<input class="reason" data-reason="' + it.id + '" placeholder="驳回原因（可选）">' +
+        '<button class="bad" data-reject="' + it.id + '">驳回</button>' +
+        '<button class="ok" data-approve="' + it.id + '">通过并上架</button>'
+      : '<span class="status-pill ' + esc(it.status) + '">' + (it.status === 'approved' ? '已通过' : '已驳回') + '</span>' +
+        (it.rejectReason ? '<span class="meta">原因：' + esc(it.rejectReason) + '</span>' : '');
+    return '<article class="card" data-id="' + it.id + '">' +
+      '<div class="card-head">' + coverHtml(it) + '<div style="flex:1;min-width:0">' +
+      '<h2 class="t">' + esc(it.title || '未命名') + '</h2>' +
+      '<div class="meta">#' + it.id + ' · ' + esc(it.nickname || it.openid || '未知作者') + ' · 提交于 ' + esc(it.submitted || '') + '</div>' +
+      '<div class="chips">' +
+        '<span class="chip">' + esc(it.cat) + '</span>' +
+        '<span class="chip">' + esc(it.type) + '</span>' +
+        '<span class="chip">' + (Number(it.price) > 0 ? '¥' + it.price + ' · 试抽 ' + it.trial : '免费') + '</span>' +
+        '<span class="chip">' + (it.pool || []).length + ' 张卡</span>' + sec +
+      '</div>' +
+      (it.intro ? '<p class="intro">' + esc(it.intro) + '</p>' : '') + sig +
+      '</div></div>' +
+      '<div class="pool"><div class="pool-title">卡池</div><div class="pool-grid">' + pool + '</div></div>' +
+      '<div class="actions">' + actions + '</div>' +
+      '</article>';
+  }
+  function render() {
+    var list = $('#list');
+    $('#count').textContent = state.items.length ? ('共 ' + state.items.length + ' 条') : '';
+    if (state.loading) { list.innerHTML = '<div class="empty">加载中…</div>'; return; }
+    if (!state.items.length) { list.innerHTML = '<div class="empty">暂无数据</div>'; return; }
+    list.innerHTML = state.items.map(card).join('');
+  }
+  function load() {
+    if (!token()) { msg('请先填写管理员 Token', false); return; }
+    state.loading = true; render();
+    api('/reviews?status=' + encodeURIComponent(state.status))
+      .then(function (r) { state.items = r.items || []; state.loading = false; render(); })
+      .catch(function (e) { state.loading = false; render(); msg(e.message, false); });
+  }
+  function act(id, kind) {
+    var reasonInput = document.querySelector('[data-reason="' + id + '"]');
+    var reason = reasonInput ? reasonInput.value.trim() : '';
+    if (kind === 'reject' && !confirm('确认驳回 #' + id + '？')) return;
+    if (kind === 'approve' && !confirm('确认通过并上架 #' + id + '？')) return;
+    var path = '/reviews/' + id + (kind === 'approve' ? '/approve' : '/reject');
+    api(path, { method: 'POST', body: kind === 'reject' ? { reason: reason } : {} })
+      .then(function (r) { msg(kind === 'approve' ? ('已上架，卡集 ID ' + r.setId) : '已驳回', true); load(); })
+      .catch(function (e) { msg(e.message, false); });
+  }
+  document.addEventListener('click', function (e) {
+    var t = e.target;
+    if (t.dataset.approve) act(t.dataset.approve, 'approve');
+    if (t.dataset.reject) act(t.dataset.reject, 'reject');
+    if (t.closest('.tabs button')) {
+      var btn = t.closest('.tabs button');
+      state.status = btn.dataset.status;
+      document.querySelectorAll('.tabs button').forEach(function (b) { b.classList.toggle('active', b === btn); });
+      load();
+    }
+    if (t.id === 'refresh') load();
+    if (t.id === 'saveToken') {
+      var v = $('#token').value.trim();
+      localStorage.setItem(TOKEN_KEY, v);
+      msg(v ? 'Token 已保存' : 'Token 已清空', true);
+      if (v) load();
+    }
+  });
+  $('#token').value = token();
+  if (token()) load();
+})();
+</script>
+</body>
+</html>

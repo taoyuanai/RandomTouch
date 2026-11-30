@@ -69,6 +69,7 @@ const config = {
   secMode: env.SEC_MODE === 'real' ? 'real' : 'mock',
   uploadMaxBytes: num(env.UPLOAD_MAX_BYTES, 5 * 1024 * 1024),
   withdrawThreshold: num(env.WITHDRAW_THRESHOLD, 100),
+  adminToken: env.ADMIN_TOKEN || '',
 };
 
 function assertProd() {
@@ -81,6 +82,7 @@ function assertProd() {
   if (unset(config.cos.secretId) || unset(config.cos.secretKey) || unset(config.cos.bucket)) missing.push('COS_*');
   if (config.secMode !== 'real') missing.push('SEC_MODE=real');
   if (unset(config.wxCallback.token)) missing.push('WX_CALLBACK_TOKEN');
+  if (unset(config.adminToken)) missing.push('ADMIN_TOKEN');
   if (missing.length) {
     throw new Error(`[config] 生产环境缺少必填项: ${missing.join(', ')}`);
   }
