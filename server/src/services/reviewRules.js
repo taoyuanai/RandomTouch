@@ -1,6 +1,7 @@
 /* 投稿审核规则（纯函数，无 DB/微信依赖，便于单测）。 */
 const CATS = ['food', 'work', 'city', 'mood', 'life', 'bond', 'muse', 'walk', 'know'];
 const TYPES = ['collect', 'resident'];
+const PRICE_TIERS = [0, 0.9, 1.9, 2.9, 3.9, 5.9];
 
 function cardDone(c) {
   return !!(c && String(c.w || '').trim() && String(c.b || '').trim());
@@ -19,7 +20,7 @@ function validateDraft(d) {
   if (!String(d.coverImage || '').trim()) errs.push('缺少封面');
   if (!CATS.includes(d.cat)) errs.push('分类不合法');
   if (!TYPES.includes(d.type)) errs.push('类型不合法');
-  if (!(Number(d.price) >= 0)) errs.push('价格不合法');
+  if (!PRICE_TIERS.includes(Number(d.price))) errs.push('价格不在允许档位内');
   if (Number(d.price) > 0 && Number(d.trial) !== 1) errs.push('付费卡集需要 1 张试抽');
   const pool = Array.isArray(d.pool) ? d.pool : [];
   const complete = pool.filter(cardDone);

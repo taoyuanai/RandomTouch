@@ -33,7 +33,7 @@ test('卡池数量与卡片字段', () => {
 });
 
 test('付费需试抽 / 知识类需免责声明', () => {
-  const errs = validateContent(content({ price: 6, trial: 0 }));
+  const errs = validateContent(content({ price: 1.9, trial: 0 }));
   assert.ok(errs.includes('trial'));
   const know = validateContent(content({ cat: 'know' }));
   assert.ok(know.some(e => e.includes('disclaimer')));

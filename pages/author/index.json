@@ -1,1 +1,7 @@
-{ "navigationBarTitleText": "创作者", "usingComponents": {} }
+{
+  "navigationStyle": "custom",
+  "usingComponents": {
+    "set-row": "/components/set-row/set-row",
+    "v6-topbar": "/components/v6-topbar/v6-topbar"
+  }
+}

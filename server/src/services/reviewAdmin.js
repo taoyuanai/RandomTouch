@@ -3,6 +3,7 @@
  */
 const { pool, withTx } = require('../db');
 const time = require('./time');
+const { signedUrl } = require('./cos');
 const { CATS, validateDraft } = require('./reviewRules');
 
 function parse(v) {
@@ -31,7 +32,7 @@ async function listReviews(status = 'reviewing') {
   );
   const secMap = {};
   secRows.forEach(r => { secMap[Number(r.ref_id)] = r.status; });
-  return rows.map(r => {
+  return Promise.all(rows.map(async r => {
     const p = parse(r.payload);
     return {
       id: r.id,
@@ -47,11 +48,11 @@ async function listReviews(status = 'reviewing') {
       type: p.type,
       price: p.price,
       trial: p.trial,
-      coverImage: p.coverImage || '',
+      coverImage: p.coverImage ? await signedUrl(p.coverImage) : '',
       pool: p.pool || [],
       rejectReason: p.rejectReason || '',
     };
-  });
+  }));
 }
 
 async function creatorFor(conn, user) {
