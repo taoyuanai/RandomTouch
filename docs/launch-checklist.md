@@ -53,9 +53,9 @@ node /Users/taoyuan/WeChatProjects/.rt-tests/rt-test.js
 # 服务端纯函数单测
 cd server && npm test
 
-# 服务器冒烟（测试环境）
-. /data/project/RandomTouch/test/shared/env.sh
-cd /data/project/RandomTouch/test/current/server
-TOKEN=$(node scripts/mint-token.js dev-openid-1 | node -pe 'JSON.parse(fs.readFileSync(0)).token')
-node scripts/smoke.js --base=http://127.0.0.1:3000 --token="$TOKEN"
+# 服务器冒烟（生产环境；测试账号用后清理）
+. /data/project/RandomTouch/prod/shared/env.sh
+cd /data/project/RandomTouch/prod/current/server
+TOKEN=$(node scripts/mint-token.js prod-smoke-openid | node -pe 'JSON.parse(fs.readFileSync(0)).token')
+node scripts/smoke.js --base=http://127.0.0.1:3001 --token="$TOKEN"
 ```

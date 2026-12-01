@@ -71,8 +71,8 @@ sudo ENV=prod SVC_USER=rt-prod DB_NAME=randomtouch_prod DB_USER=rt_prod \
 - 启动 `randomtouch-prod-api`
 - 安装 `randomtouch-prod-remind.timer`（每 10 分钟检查一次提醒）
 
-> 服务器 `server/src/services/cos.js` 含 `ACL: 'public-read'` 热修复（未入库）。
-> 从本地重新同步代码后，需把该文件从 `test/current` 或备份复制回 `server/` 再部署。
+> 测试环境已移除；后续开发/测试统一在生产环境执行。
+> 测试请使用专用 openid（如 `prod-smoke-openid`），完成后清理该账号关联数据。
 
 ### 1.3 切换 HTTPS + 生产限流
 

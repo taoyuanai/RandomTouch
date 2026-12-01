@@ -51,7 +51,8 @@ node db/seed.js
 npm start
 ```
 
-测试环境推荐直接跑 `sudo bash deploy/test/bootstrap.sh`（幂等）。
+部署统一使用幂等脚本 `deploy/test/bootstrap.sh`（历史路径名），生产参数与迁移步骤见
+[deploy/prod/README.md](../deploy/prod/README.md)。测试环境已移除，开发/测试统一在生产执行。
 
 ## 环境变量
 
@@ -60,7 +61,7 @@ npm start
 | 变量 | 说明 |
 |---|---|
 | `DB_*` | MySQL 连接 |
-| `REDIS_URL/REDIS_DB/REDIS_PREFIX` | Redis（测试 db 1 + `rt:test:` 前缀） |
+| `REDIS_URL/REDIS_DB/REDIS_PREFIX` | Redis（生产 db 2 + `rt:prod:` 前缀） |
 | `JWT_SECRET` | 必填，登录态签名 |
 | `WX_APPID/WX_SECRET` | 微信登录；Secret 只放服务器 |
 | `WX_CALLBACK_TOKEN/WX_CALLBACK_AES_KEY` | 消息推送验签/解密（内容安全异步回调） |
@@ -80,10 +81,10 @@ npm start
 ## 冒烟
 
 ```bash
-# 服务器上（先加载 bootstrap 生成的环境变量）
-. /data/project/RandomTouch/test/shared/env.sh
+# 服务器上（先加载生产环境变量）
+. /data/project/RandomTouch/prod/shared/env.sh
 node scripts/mint-token.js <openid>          # 输出 JWT
-node scripts/smoke.js --base=http://127.0.0.1:3000 --token=<jwt>
+node scripts/smoke.js --base=http://127.0.0.1:3001 --token=<jwt>
 ```
 
 覆盖：healthz → listSets → subscribe → draw 幂等 → 当日二次抽 → saveStamp →
@@ -117,22 +118,23 @@ node scripts/import-content.js /data/content
 ## 已知缺口
 
 1. **解锁 / 提现**：v1 按契约模拟成功；正式收款/打款必须接支付回调（微信支付 + 回调验签）。
-2. **审核后台**：目前是服务器 CLI（`scripts/review.js`），没有运营 Web 后台。
+2. **审核后台**：Web 页面 `/admin` 已提供；另有 CLI `scripts/review.js` 作为备用。
 3. **图片上传**：v1 经服务端中转写 COS；如需彻底剥离服务器带宽，可换 STS 直传。
 4. **限流**：目前只在 Nginx 做 IP 级限流，没有按用户/接口维度的应用层限流。
-5. **提醒模板**：`WX_TMPL_REMIND_DATA` 必须与微信后台模板字段一致，否则发送报错（会记录在 `remind_logs`）。
+5. **COS 历史对象**：旧 `test/` 对象仍需 `PutObjectACL` 权限才能全部转私有；新对象已私有。
 
 ## 运维
 
 ```bash
-systemctl status randomtouch-test-api
-systemctl list-timers 'randomtouch-test-remind.timer'
-journalctl -u randomtouch-test-api -n 100 --no-pager
-journalctl -u randomtouch-test-remind -n 50 --no-pager
-tail -f /data/project/RandomTouch/test/logs/api.log
-tail -f /data/project/RandomTouch/test/logs/remind.log
-curl http://127.0.0.1:3000/healthz
+systemctl status randomtouch-prod-api
+systemctl list-timers 'randomtouch-prod-remind.timer'
+journalctl -u randomtouch-prod-api -n 100 --no-pager
+journalctl -u randomtouch-prod-remind -n 50 --no-pager
+tail -f /data/project/RandomTouch/prod/logs/api.log
+tail -f /data/project/RandomTouch/prod/logs/remind.log
+curl http://127.0.0.1:3001/healthz
 ```
 
-回滚前端：`services/config.js` 把 `ENV` 改回 `'dev'`（走 mock）。
+回滚前端：`services/config.js` 把 `RELEASE` 改回 `false`（开发者工具走 mock）。
+测试环境已移除，后续开发/测试在生产环境执行。
 生产部署见 [deploy/prod/README.md](../deploy/prod/README.md)。
