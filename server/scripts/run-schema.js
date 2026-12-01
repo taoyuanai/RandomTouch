@@ -23,6 +23,14 @@ const config = require('../src/config');
       );
       console.log('[schema] migrated user_set_progress.subscribed');
     }
+    /* 价格档位含 0.9/1.9/3.9/5.9：老库 INT 列迁移为 DECIMAL。 */
+    const [priceCols] = await conn.query("SHOW COLUMNS FROM sets LIKE 'price'");
+    if (priceCols.length && !/decimal/i.test(priceCols[0].Type || '')) {
+      await conn.query(
+        'ALTER TABLE sets MODIFY COLUMN price DECIMAL(10,2) NOT NULL DEFAULT 0'
+      );
+      console.log('[schema] migrated sets.price to DECIMAL(10,2)');
+    }
     console.log('[schema] 完成');
   } finally {
     await conn.end();

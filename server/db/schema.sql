@@ -35,7 +35,7 @@ CREATE TABLE IF NOT EXISTS sets (
   cover_image    VARCHAR(512) NOT NULL DEFAULT '',
   cat            ENUM('food','work','city','mood','life','bond','muse','walk','know') NOT NULL,
   type           ENUM('collect','resident') NOT NULL DEFAULT 'collect',
-  price          INT NOT NULL DEFAULT 0,
+  price          DECIMAL(10,2) NOT NULL DEFAULT 0,
   trial          INT NOT NULL DEFAULT 0,
   `count`        INT NOT NULL DEFAULT 0,   -- 权威值 = set_cards 行数
   signature_idx  INT NOT NULL DEFAULT -1,
