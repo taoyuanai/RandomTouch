@@ -32,13 +32,20 @@ function inWindow(target, current, windowMin) {
 }
 
 async function sendOne(token, row) {
+  /* 模板：打卡提醒
+   * 温馨提醒 thing3 / 提醒时间 time10 / 打卡人 thing11 */
+  const data = Object.assign({}, config.wx.tmplRemindData || {});
+  data.thing3 = { value: '今天还没抽卡，来抽一张吧' };
+  data.time10 = { value: row.time_text || '21:00' };
+  data.thing11 = { value: String(row.nickname || '你').slice(0, 20) };
+
   const resp = await axios.post(
     `https://api.weixin.qq.com/cgi-bin/message/subscribe/send?access_token=${encodeURIComponent(token)}`,
     {
       touser: row.openid,
       template_id: config.wx.tmplRemind,
       page: 'pages/home/index',
-      data: config.wx.tmplRemindData,
+      data,
       miniprogram_state: config.isProd ? 'formal' : 'trial',
       lang: 'zh_CN',
     },
@@ -59,7 +66,7 @@ async function sendDueReminders({ now = Date.now() } = {}) {
   const day = time.todayKey(now);
   const current = hhmm(now);
   const [rows] = await pool.query(
-    `SELECT r.user_id, r.time_text, u.openid
+    `SELECT r.user_id, r.time_text, u.openid, u.nickname
        FROM remind_auth r
        JOIN users u ON u.id = r.user_id
       WHERE r.enabled = 1

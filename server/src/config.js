@@ -47,8 +47,12 @@ const config = {
     secret: env.WX_SECRET || '',
     // 订阅消息：每日提醒模板 ID（为空则不发送）
     tmplRemind: env.WX_TMPL_REMIND || '',
-    // 模板字段（JSON），由运营按模板实际字段配置；默认 thing1
-    tmplRemindData: parseJson(env.WX_TMPL_REMIND_DATA, { thing1: { value: '今天还没抽卡，来抽一张吧' } }),
+    // 模板字段（JSON），由运营按模板实际字段配置；默认对应「打卡提醒」
+    tmplRemindData: parseJson(env.WX_TMPL_REMIND_DATA, {
+      thing3: { value: '今天还没抽卡，来抽一张吧' },
+      time10: { value: '21:00' },
+      thing11: { value: '你' },
+    }),
   },
 
   // 微信消息推送（内容安全异步回调）：Token / EncodingAESKey

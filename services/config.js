@@ -50,6 +50,6 @@ module.exports = {
   DEV_API_BASE,
   RELEASE_API_BASE,
   TOKEN_KEY: 'dsm_token',
-  TMPL_IDS: [], // 订阅消息模板 ID；为空时客户端走兜底 toast（≤2 个入口）
+  TMPL_IDS: ['_fWyHh8rS_aUHjQEd1Ibg08t6eeEToY8ReAdWWA_Veg'], // 打卡提醒模板
   releaseErrors,
 };

@@ -241,7 +241,7 @@ WX_SECRET=CHANGE_ME
 WX_CALLBACK_TOKEN=CHANGE_ME
 WX_CALLBACK_AES_KEY=
 WX_TMPL_REMIND=
-WX_TMPL_REMIND_DATA={"thing1":{"value":"今天还没抽卡，来抽一张吧"}}
+WX_TMPL_REMIND_DATA={"thing3":{"value":"今天还没抽卡，来抽一张吧"},"time10":{"value":"21:00"},"thing11":{"value":"你"}}
 
 COS_SECRET_ID=CHANGE_ME
 COS_SECRET_KEY=CHANGE_ME
