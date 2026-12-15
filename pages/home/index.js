@@ -14,7 +14,15 @@ Object.assign(page, {
       this.handleLaunchOptions(options);
       this.setData({ booting: false });
     })
-      .catch(() => this.setData({ bootError: true, booting: false }));
+      .catch((err) => {
+        /* 体验版（trial）保留可诊断信息；正式版（release）不展示技术细节 */
+        const detail = (err && (err.detail || err.message || err.code)) || '';
+        this.setData({
+          bootError: true,
+          booting: false,
+          bootErrorDetail: core.RUNTIME === 'release' ? '' : String(detail).slice(0, 120),
+        });
+      });
   },
   onShow(options) {
     nav.syncTabBar(this, 'home');
